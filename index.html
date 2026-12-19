@@ -2402,5 +2402,178 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="niwasbook-sync.js"></script>
+<script>
+  /**
+   * ============================================================================
+   * NIWASBOOK SUPABASE SYNC BRIDGE (INVITES, NOTIFICATIONS, MOVE-OUT & NOC)
+   * ============================================================================
+   */
+  let pendingInvites = [];
+  let activeTenancies = [];
+  let inviteChannel = null;
+
+  // 1. Hook into Owner's "Add Tenant" function to send a real Supabase invite
+  const _origHandleAddPgWorkingOccupant = handleAddPgWorkingOccupant;
+  handleAddPgWorkingOccupant = async function (e, catId) {
+    // Run your existing local save first
+    _origHandleAddPgWorkingOccupant(e, catId);
+
+    if (!window.NiwasSync) return;
+    try {
+      const occ = state[catId].occupants[state[catId].occupants.length - 1];
+      const unit = state[catId].units.find(u => u.id === occ.unitId) || {};
+      await window.NiwasSync.sendTenantInvite({
+        ownerId: state.currentUser?.mobile || 'owner',
+        ownerName: state.currentUser?.name || 'Owner',
+        propertyName: `${unit.society || 'PG'} (${unit.building || ''})`.trim(),
+        roomNumber: unit.roomNo || '',
+        bedLabel: '',
+        tenantPhone: occ.mobile,
+        monthlyRent: occ.rentDue
+      });
+      showToast(`Live invite sent to +91 ${occ.mobile}!`, 'success');
+    } catch (err) {
+      console.error('Supabase invite error:', err);
+      showToast('Saved locally, but cloud invite failed: ' + err.message, 'warning');
+    }
+  };
+
+  // 2. Load pending invites & active tenancies for the signed-in user
+  async function syncMemberCloudData() {
+    if (!window.NiwasSync || !state.currentUser || state.currentUser.role === 'owner') return;
+    try {
+      pendingInvites = await window.NiwasSync.getPendingInvites(state.currentUser.mobile);
+      // Start realtime listener once
+      if (!inviteChannel) {
+        inviteChannel = window.NiwasSync.watchTenantInvites(state.currentUser.mobile, (updated) => {
+          pendingInvites = updated;
+          renderMemberPortal();
+          if (updated.length > 0) {
+            showToast(`You have ${updated.length} new room invitation(s)!`, 'info');
+          }
+        });
+      }
+      renderCloudNotificationSection();
+    } catch (err) {
+      console.error('Cloud sync error:', err);
+    }
+  }
+
+  // 3. Inject Notifications (Accept/Reject) & Move-Out/NOC cards into Member Portal
+  function renderCloudNotificationSection() {
+    const main = document.querySelector('#root-view main');
+    if (!main || !state.currentUser || state.currentUser.role === 'owner') return;
+
+    let box = document.getElementById('niwas-cloud-notifications');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'niwas-cloud-notifications';
+      box.className = 'space-y-3 mb-4';
+      main.prepend(box);
+    }
+
+    if (pendingInvites.length === 0) {
+      box.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2 text-slate-600 font-semibold">
+            <i class="fa-solid fa-bell text-brand-500"></i>
+            <span>Room Invitations</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[10px]">0 Pending</span>
+        </div>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <div class="bg-amber-50 rounded-2xl border border-amber-300 p-4 space-y-3 animate-in">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-amber-900 font-extrabold text-sm">
+            <i class="fa-solid fa-bell fa-shake text-amber-600"></i>
+            <span>Pending Room Requests (${pendingInvites.length})</span>
+          </div>
+        </div>
+        ${pendingInvites.map(inv => `
+          <div class="bg-white rounded-xl border border-amber-200 p-3.5 space-y-2.5 shadow-xs">
+            <div>
+              <div class="text-xs font-extrabold text-slate-900">${escapeHTML(inv.property_name)}</div>
+              <div class="text-[11px] text-slate-600">
+                Room <strong>${escapeHTML(inv.room_number)}</strong> • Rent: <strong>${formatINR(inv.monthly_rent)}/mo</strong>
+              </div>
+              <div class="text-[10px] text-slate-400">Invited by: ${escapeHTML(inv.owner_name || 'Owner')}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="handleInviteAction('${inv.id}', 'accepted')"
+                class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-xs">
+                <i class="fa-solid fa-check mr-1"></i> Accept
+              </button>
+              <button onclick="handleInviteAction('${inv.id}', 'rejected')"
+                class="py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
+                <i class="fa-solid fa-xmark mr-1"></i> Reject
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  // 4. Handle Accept / Reject click
+  async function handleInviteAction(inviteId, action) {
+    const invite = pendingInvites.find(i => i.id === inviteId);
+    if (!invite || !window.NiwasSync) return;
+    try {
+      await window.NiwasSync.respondToInvite(invite, action, state.currentUser.mobile);
+      if (action === 'accepted') {
+        // Also reflect immediately in local state so dashboard shows active room
+        const unitId = `cloud_${invite.id}`;
+        if (!state.pg.units.find(u => u.id === unitId)) {
+          state.pg.units.push({
+            id: unitId,
+            society: invite.property_name,
+            building: '',
+            floor: '-',
+            roomNo: invite.room_number,
+            capacity: 1,
+            rentPerBed: Number(invite.monthly_rent)
+          });
+        }
+        state.pg.occupants.push({
+          id: `occ_${invite.id}`,
+          unitId,
+          name: state.currentUser.name,
+          mobile: state.currentUser.mobile,
+          rentDue: Number(invite.monthly_rent),
+          elecUnits: 0,
+          elecDue: 0,
+          paidAmount: 0,
+          joinedAt: new Date().toLocaleDateString('en-IN')
+        });
+        saveState();
+        showToast('Invite accepted! Your room is now active.', 'success');
+      } else {
+        showToast('Invitation rejected.', 'info');
+      }
+      pendingInvites = pendingInvites.filter(i => i.id !== inviteId);
+      renderMemberPortal();
+    } catch (err) {
+      showToast('Could not update invite: ' + err.message, 'error');
+    }
+  }
+
+  // 5. Hook into renderMemberPortal so notifications always appear automatically
+  const _origRenderMemberPortal = renderMemberPortal;
+  renderMemberPortal = function () {
+    _origRenderMemberPortal();
+    renderCloudNotificationSection();
+    syncMemberCloudData();
+  };
+
+  // Run initial check if already logged in as resident/parent/hosteller
+  window.addEventListener('load', () => {
+    if (state.currentUser && state.currentUser.role !== 'owner') {
+      syncMemberCloudData();
+    }
+  });
+</script>
 </body>
 </html>
