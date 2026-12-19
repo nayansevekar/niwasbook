@@ -157,3 +157,6 @@ window.NiwasSync = {
   requestMoveOut,
   issueDigitalNOC
 };
+NiwasSync.getPendingInvites('9999999999')
+  .then(() => alert('✅ Supabase connected successfully!'))
+  .catch(err => alert('❌ Supabase error: ' + err.message));
