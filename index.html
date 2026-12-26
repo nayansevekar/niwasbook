@@ -322,9 +322,9 @@
               <button type="button" onclick="backToAuthForm()" class="text-xs font-semibold text-brand-600 flex items-center gap-1.5 mb-3">
                 <i class="fa-solid fa-arrow-left"></i> Edit Mobile / Gmail
               </button>
-              <h2 class="text-lg font-bold text-slate-900 mb-1">Verify 6-Digit OTP</h2>
+              <h2 class="text-lg font-bold text-slate-900 mb-1">Check Your Gmail Inbox</h2>
               <p class="text-xs text-slate-500 mb-4">
-                Sent to <strong class="text-slate-800">+91 ${escapeHTML(authDraft.mobile)}</strong> & <strong class="text-slate-800">${escapeHTML(authDraft.email)}</strong>
+                We sent a verification link to <strong class="text-slate-800">${escapeHTML(authDraft.email)}</strong>. Click the link in that email to sign in automatically.
               </p>
               
               <form onsubmit="handleVerifyOtp(event)" class="space-y-4">
@@ -2392,6 +2392,26 @@ async function handleVerifyOtp(e) {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="niwasbook-sync.js"></script>
+  <script>
+  // Auto-login when user returns from clicking Supabase Email Verification Link
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session?.user && !state.currentUser) {
+      state.currentUser = {
+        id: session.user.id,
+        name: authDraft.name || session.user.email.split('@')[0],
+        mobile: authDraft.mobile || '',
+        email: session.user.email,
+        role: authDraft.role || 'owner'
+      };
+      saveState();
+      showToast(`Verified & Welcome, ${state.currentUser.name}!`, 'success');
+      renderApp();
+      if (state.currentUser.role !== 'owner') {
+        setTimeout(syncMemberCloudData, 300);
+      }
+    }
+  });
+</script>
 <script>
   /**
    * ============================================================================
