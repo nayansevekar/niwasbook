@@ -66,6 +66,11 @@
   </div>
 
   <script>
+    /**
+     * ============================================================================
+     * NIWASBOOK CORE STATE & CLEAN-SLATE PERSISTENCE
+     * ============================================================================
+     */
     const STORAGE_KEY = 'niwasbook_clean_v2';
 
     const CATEGORIES = {
@@ -177,6 +182,11 @@
         .replace(/'/g, '&#39;');
     }
 
+    /**
+     * ============================================================================
+     * TOAST & MODAL HELPERS
+     * ============================================================================
+     */
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
@@ -221,12 +231,15 @@
     });
 
     /**
-     * AUTHENTICATION (REAL SUPABASE EMAIL MAGIC LINK + PHONE PROFILE)
+     * ============================================================================
+     * AUTHENTICATION & ACCOUNT CREATION (SUPABASE EMAIL MAGIC LINK + MOBILE PROFILE)
+     * ============================================================================
      */
     function renderAuthScreen() {
       const root = document.getElementById('root-view');
       root.innerHTML = `
         <div class="flex-1 flex flex-col justify-between p-5 bg-gradient-to-b from-brand-600 via-brand-600 to-slate-50">
+          <!-- Brand Header -->
           <div class="pt-4 pb-6 text-white">
             <div class="flex items-center gap-3 mb-4">
               <div class="w-12 h-12 rounded-2xl bg-white text-brand-600 flex items-center justify-center shadow-lg text-2xl">
@@ -238,15 +251,17 @@
               </div>
             </div>
             <p class="text-sm text-orange-50/95 leading-relaxed">
-              Sign in securely with your Gmail verification link to manage properties or receive live room invitations & fee updates.
+              100% clean-slate digital ledger. Sign in with your Mobile & Gmail verification link to manage properties or view your room & fee updates.
             </p>
           </div>
 
+          <!-- Auth Card -->
           <div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-5 mb-4 animate-in">
             ${authDraft.step === 'form' ? `
               <h2 class="text-lg font-bold text-slate-900 mb-1">Create Account / Sign In</h2>
-              <p class="text-xs text-slate-500 mb-4">Select your role and verify via your Gmail inbox</p>
+              <p class="text-xs text-slate-500 mb-4">Select your role and verify via Gmail link</p>
 
+              <!-- Role Selector -->
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">1. Select Your Role</label>
               <div class="grid grid-cols-1 gap-2 mb-4">
                 ${ROLES.map(r => `
@@ -264,6 +279,7 @@
                 `).join('')}
               </div>
 
+              <!-- User Details -->
               <form onsubmit="handleSendOtp(event)" class="space-y-3">
                 <div>
                   <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
@@ -287,26 +303,27 @@
               </form>
             ` : `
               <button type="button" onclick="backToAuthForm()" class="text-xs font-semibold text-brand-600 flex items-center gap-1.5 mb-3">
-                <i class="fa-solid fa-arrow-left"></i> Edit Details
+                <i class="fa-solid fa-arrow-left"></i> Edit Mobile / Gmail
               </button>
               <div class="text-center py-4 space-y-3">
-                <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-2xl">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-2xl">
                   <i class="fa-solid fa-envelope-circle-check"></i>
                 </div>
                 <h2 class="text-lg font-bold text-slate-900">Check Your Gmail Inbox</h2>
                 <p class="text-xs text-slate-500 leading-relaxed">
-                  We sent a verification link to <strong class="text-slate-800">${escapeHTML(authDraft.email)}</strong>.<br/>
-                  Open your Gmail and <strong>click the link</strong> to sign in automatically.
+                  We sent a verification link to <strong class="text-slate-800">${escapeHTML(authDraft.email)}</strong>.
+                  <br />Click the link in that email to sign in automatically.
                 </p>
-                <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-                  Tip: If you don't see it in 30 seconds, check your <strong>Spam / Promotions</strong> folder.
-                </p>
+                <p class="text-[11px] text-slate-400">Don't see it? Check your Spam or Promotions folder.</p>
+                <button type="button" onclick="backToAuthForm()" class="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs mt-2">
+                  Resend / Use Different Email
+                </button>
               </div>
             `}
           </div>
 
           <div class="text-center text-[11px] text-slate-500 pb-2">
-            Powered by Supabase Cloud Sync • Made for India
+            Supabase Cloud Sync • Made for India
           </div>
         </div>
       `;
@@ -329,7 +346,7 @@
       authDraft.mobile = document.getElementById('auth-mobile').value.trim();
       authDraft.email = document.getElementById('auth-email').value.trim();
 
-      // Save user profile details so they survive the Gmail redirect
+      // Save details so they aren't lost when returning from Gmail
       localStorage.setItem('niwas_auth_draft', JSON.stringify(authDraft));
 
       try {
@@ -342,12 +359,70 @@
         });
         if (error) throw error;
         authDraft.step = 'otp';
-        showToast(`Verification link sent to ${authDraft.email}!`, 'success'); renderAuthScreen(); } catch (err) { showToast('Could not send link: ' + err.message, 'error'); } }  function backToAuthForm() { authDraft.step = 'form'; renderAuthScreen(); }  async function logoutUser() { try { await sb.auth.signOut(); } catch (_) {} state.currentUser = null; authDraft.step = 'form'; localStorage.removeItem('niwas_auth_draft'); saveState(); renderApp(); }  /** * MAIN APPLICATION SHELL & CATEGORY SWITCHER */ function renderApp() { if (!state.currentUser) { renderAuthScreen(); return; } if (state.currentUser.role === 'owner') { renderOwnerShell(); } else { renderMemberPortal(); } }  function setCategory(catId) { state.activeCategory = catId; state.activeTab = 'dashboard'; saveState(); renderApp(); }  function setTab(tabId) { state.activeTab = tabId; saveState(); renderApp(); }  function renderOwnerShell() { const cat = CATEGORIES[state.activeCategory]; const root = document.getElementById('root-view');  const tabs = [ { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie' }, { id: 'property', label: cat.id === 'school' ? 'Add Class' : (cat.id === 'college' ? 'Add Block' : 'Add Building'), icon: 'fa-building-circle-plus' }, { id: 'occupants', label: `Add ${cat.occupantLabel}`, icon: 'fa-user-plus' },
+        showToast(`Verification link sent to ${authDraft.email}! Check your inbox.`, 'success');
+        renderAuthScreen();
+      } catch (err) {
+        showToast('Could not send link: ' + err.message, 'error');
+      }
+    }
+
+    function backToAuthForm() {
+      authDraft.step = 'form';
+      renderAuthScreen();
+    }
+
+    async function logoutUser() {
+      try { if (typeof sb !== 'undefined') await sb.auth.signOut(); } catch (e) {}
+      state.currentUser = null;
+      authDraft.step = 'form';
+      saveState();
+      renderApp();
+    }
+
+    /**
+     * ============================================================================
+     * MAIN APPLICATION SHELL & CATEGORY SWITCHER
+     * ============================================================================
+     */
+    function renderApp() {
+      if (!state.currentUser) {
+        renderAuthScreen();
+        return;
+      }
+      if (state.currentUser.role === 'owner') {
+        renderOwnerShell();
+      } else {
+        renderMemberPortal();
+      }
+    }
+
+    function setCategory(catId) {
+      state.activeCategory = catId;
+      state.activeTab = 'dashboard';
+      saveState();
+      renderApp();
+    }
+
+    function setTab(tabId) {
+      state.activeTab = tabId;
+      saveState();
+      renderApp();
+    }
+
+    function renderOwnerShell() {
+      const cat = CATEGORIES[state.activeCategory];
+      const root = document.getElementById('root-view');
+
+      const tabs = [
+        { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie' },
+        { id: 'property', label: cat.id === 'school' ? 'Add Class' : (cat.id === 'college' ? 'Add Block' : 'Add Building'), icon: 'fa-building-circle-plus' },
+        { id: 'occupants', label: `Add ${cat.occupantLabel}`, icon: 'fa-user-plus' },
         ...(cat.hasFoodMenu ? [{ id: 'food', label: cat.id === 'school' ? 'Meal Plan' : 'Mess Table', icon: 'fa-utensils' }] : []),
         { id: 'notices', label: 'Notices', icon: 'fa-bullhorn' }
       ];
 
       root.innerHTML = `
+        <!-- Top Sticky Header -->
         <header class="bg-brand-600 text-white px-4 pt-4 pb-3 sticky top-0 z-30 shadow-md">
           <div class="flex items-center justify-between mb-3">
             <div class="flex items-center gap-2.5">
@@ -359,7 +434,7 @@
                   <h1 class="text-base font-extrabold tracking-tight">NiwasBook</h1>
                   <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-white/20">Owner</span>
                 </div>
-                <p class="text-[11px] text-brand-100 truncate max-w-[200px]">${escapeHTML(state.currentUser.name)} • +91${escapeHTML(state.currentUser.mobile)}</p>
+                <p class="text-[11px] text-brand-100 truncate max-w-[200px]">${escapeHTML(state.currentUser.name)} • +91 ${escapeHTML(state.currentUser.mobile)}</p>
               </div>
             </div>
             <div class="flex items-center gap-1.5">
@@ -375,6 +450,7 @@
             </div>
           </div>
 
+          <!-- 3 Category Selector Pills -->
           <div class="grid grid-cols-3 gap-1.5 pb-0.5">
             ${Object.values(CATEGORIES).map(c => `
               <button onclick="setCategory('${c.id}')"
@@ -386,10 +462,12 @@
           </div>
         </header>
 
+        <!-- Main Scrollable Content Area -->
         <main class="flex-1 p-4 pb-24 space-y-4 overflow-y-auto">
           ${renderOwnerTabContent()}
         </main>
 
+        <!-- Bottom Navigation Bar -->
         <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-white border-t border-slate-200 px-2 py-1.5 flex justify-around items-center z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
           ${tabs.map(t => `
             <button onclick="setTab('${t.id}')"
@@ -412,6 +490,7 @@
         if (tab === 'occupants') return renderPgWorkingOccupantsTab(catId);
         if (tab === 'notices') return renderNoticesTab(catId);
       }
+
       if (catId === 'school') {
         if (tab === 'dashboard') return renderSchoolDashboard();
         if (tab === 'property') return renderSchoolClassTab();
@@ -419,6 +498,7 @@
         if (tab === 'food') return renderSchoolMealPlanTab();
         if (tab === 'notices') return renderNoticesTab('school');
       }
+
       if (catId === 'college') {
         if (tab === 'dashboard') return renderCollegeDashboard();
         if (tab === 'property') return renderCollegeBlockTab();
@@ -430,11 +510,14 @@
     }
 
     /**
-     * PG / CO-LIVING
+     * ============================================================================
+     * CATEGORY 1: PG / CO-LIVING
+     * ============================================================================
      */
     function renderPgWorkingDashboard(catId) {
       const cat = CATEGORIES[catId];
       const store = state[catId];
+
       const totalBeds = store.units.reduce((sum, u) => sum + Number(u.capacity || 0), 0);
       const activeOccupants = store.occupants.length;
       let totalPending = 0;
@@ -456,12 +539,20 @@
             </div>
             <div class="space-y-2 text-xs">
               <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-amber-100">
-                <span class="font-semibold ${state.upi.id ? 'text-emerald-700 line-through' : 'text-slate-800'}">1. Enroll Owner UPI ID (for WhatsApp + QR)</span>
-                ${state.upi.id ? '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-check"></i> Done</span>' : '<button onclick="openUpiAndSettingsModal()" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white font-bold">Enroll UPI</button>'}
+                <span class="font-semibold ${state.upi.id ? 'text-emerald-700 line-through' : 'text-slate-800'}">
+                  1. Enroll Owner UPI ID (for WhatsApp + QR)
+                </span>
+                ${state.upi.id
+                  ? '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-check"></i> Done</span>'
+                  : '<button onclick="openUpiAndSettingsModal()" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white font-bold">Enroll UPI</button>'}
               </div>
               <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-amber-100">
-                <span class="font-semibold ${store.units.length > 0 ? 'text-emerald-700 line-through' : 'text-slate-800'}">2. Add Society > Building > Floor > Room</span>
-                ${store.units.length > 0 ? '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-check"></i> Done</span>' : `<button onclick="setTab('property')" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white font-bold">Add Building</button>`}
+                <span class="font-semibold ${store.units.length > 0 ? 'text-emerald-700 line-through' : 'text-slate-800'}">
+                  2. Add Society > Building > Floor > Room
+                </span>
+                ${store.units.length > 0
+                  ? '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-circle-check"></i> Done</span>'
+                  : `<button onclick="setTab('property')" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white font-bold">Add Building</button>`}
               </div>
             </div>
           </div>
@@ -469,30 +560,51 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1"><span>Total Bed Capacity</span><i class="fa-solid fa-bed text-brand-500"></i></div>
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Total Bed Capacity</span>
+              <i class="fa-solid fa-bed text-brand-500"></i>
+            </div>
             <div class="text-2xl font-extrabold text-slate-900">${totalBeds}</div>
             <div class="text-[11px] text-slate-400 mt-0.5">${store.units.length} Room(s) configured</div>
           </div>
+
           <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1"><span>Active ${cat.occupantsLabel}</span><i class="fa-solid fa-users text-blue-500"></i></div>
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Active ${cat.occupantsLabel}</span>
+              <i class="fa-solid fa-users text-blue-500"></i>
+            </div>
             <div class="text-2xl font-extrabold text-slate-900">${activeOccupants}</div>
             <div class="text-[11px] text-slate-400 mt-0.5">${Math.max(0, totalBeds - activeOccupants)} Vacant bed(s)</div>
           </div>
+
           <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1"><span>Pending Rent</span><i class="fa-solid fa-clock text-rose-500"></i></div>
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Pending Rent</span>
+              <i class="fa-solid fa-clock text-rose-500"></i>
+            </div>
             <div class="text-xl font-extrabold text-rose-600">${formatINR(totalPending)}</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Rent + Electricity due</div>
           </div>
+
           <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1"><span>Collected</span><i class="fa-solid fa-indian-rupee-sign text-emerald-500"></i></div>
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Collected</span>
+              <i class="fa-solid fa-indian-rupee-sign text-emerald-500"></i>
+            </div>
             <div class="text-xl font-extrabold text-emerald-600">${formatINR(totalCollected)}</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Total received</div>
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
-          <button onclick="setTab('property')" class="p-3 rounded-2xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm"><i class="fa-solid fa-building-circle-plus text-brand-400"></i><span>Add Building / Rooms</span></button>
-          <button onclick="setTab('occupants')" class="p-3 rounded-2xl bg-brand-600 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm"><i class="fa-solid fa-user-plus"></i><span>Add ${cat.occupantLabel}</span></button>
+          <button onclick="setTab('property')" class="p-3 rounded-2xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm">
+            <i class="fa-solid fa-building-circle-plus text-brand-400"></i>
+            <span>Add Building / Rooms</span>
+          </button>
+          <button onclick="setTab('occupants')" class="p-3 rounded-2xl bg-brand-600 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Add ${cat.occupantLabel}</span>
+          </button>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
@@ -500,9 +612,12 @@
             <h2 class="text-sm font-bold text-slate-900">${cat.occupantsLabel} Ledger & WhatsApp UPI</h2>
             <span class="text-[11px] font-semibold text-slate-400">${activeOccupants} total</span>
           </div>
+
           ${activeOccupants === 0 ? `
             <div class="text-center py-8 px-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-              <div class="w-11 h-11 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center mx-auto mb-2.5 text-lg"><i class="fa-solid fa-user-check"></i></div>
+              <div class="w-11 h-11 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center mx-auto mb-2.5 text-lg">
+                <i class="fa-solid fa-user-check"></i>
+              </div>
               <p class="text-xs font-bold text-slate-700">No ${cat.occupantsLabel.toLowerCase()} added yet</p>
               <p class="text-[11px] text-slate-500 mt-1">Enroll your UPI ID & Building first, then tap "Add ${cat.occupantLabel}" to assign rooms.</p>
             </div>
@@ -519,17 +634,37 @@
                       <div>
                         <div class="flex items-center gap-2">
                           <span class="text-sm font-bold text-slate-900">${escapeHTML(occ.name)}</span>
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${isPaid ? 'PAID' : `DUE ${formatINR(balance)}`}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                            ${isPaid ? 'PAID' : `DUE ${formatINR(balance)}`}
+                          </span>
                         </div>
-                        <div class="text-[11px] text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot text-brand-500 mr-1"></i>${escapeHTML(unit.society \vert{}\vert{} '')} •${escapeHTML(unit.building || '')} • Fl ${escapeHTML(unit.floor \vert{}\vert{} '')} • <strong>Room${escapeHTML(unit.roomNo || '')}</strong></div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">Rent: <strong>${formatINR(occ.rentDue)}</strong> | Elec (${occ.elecUnits \vert{}\vert{} 0} u): <strong>${formatINR(occ.elecDue)}</strong></div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">
+                          <i class="fa-solid fa-location-dot text-brand-500 mr-1"></i>
+                          ${escapeHTML(unit.society || '')} • ${escapeHTML(unit.building || '')} • Fl ${escapeHTML(unit.floor || '')} • <strong>Room ${escapeHTML(unit.roomNo || '')}</strong>
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">
+                          Rent: <strong>${formatINR(occ.rentDue)}</strong> | Elec (${occ.elecUnits || 0} u): <strong>${formatINR(occ.elecDue)}</strong>
+                        </div>
                       </div>
-                      <button onclick="deletePgWorkingOccupant('${catId}', '${occ.id}')" class="text-slate-400 hover:text-rose-600 p-1" title="Remove"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                      <button onclick="deletePgWorkingOccupant('${catId}', '${occ.id}')" class="text-slate-400 hover:text-rose-600 p-1" title="Remove">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                      </button>
                     </div>
+
                     <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/70">
-                      ${!isPaid ? `<button onclick="markPgWorkingPaid('${catId}', '${occ.id}')" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center gap-1"><i class="fa-solid fa-check"></i> Mark Paid</button>` : ''}
-                      <button onclick="openUpiQrModal('${escapeHTML(occ.name)}', ${balance \vert{}\vert{} totalBill}, 'Room${escapeHTML(unit.roomNo || '')} Rent')" class="flex-1 py-2 px-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center gap-1"><i class="fa-solid fa-qrcode"></i> UPI QR</button>
-                      <button onclick="sendPgWorkingWhatsApp('${catId}', '${occ.id}')" class="flex-1 py-2 px-2.5 rounded-xl bg-[#25D366] text-white text-[11px] font-bold flex items-center justify-center gap-1"><i class="fa-brands fa-whatsapp text-sm"></i> Remind</button>
+                      ${!isPaid ? `
+                        <button onclick="markPgWorkingPaid('${catId}', '${occ.id}')" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center gap-1">
+                          <i class="fa-solid fa-check"></i> Mark Paid
+                        </button>
+                      ` : ''}
+                      <button onclick="openUpiQrModal('${escapeHTML(occ.name)}', ${balance || totalBill}, 'Room ${escapeHTML(unit.roomNo || '')} Rent')"
+                        class="flex-1 py-2 px-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-qrcode"></i> UPI QR
+                      </button>
+                      <button onclick="sendPgWorkingWhatsApp('${catId}', '${occ.id}')"
+                        class="flex-1 py-2 px-2.5 rounded-xl bg-[#25D366] text-white text-[11px] font-bold flex items-center justify-center gap-1">
+                        <i class="fa-brands fa-whatsapp text-sm"></i> Remind
+                      </button>
                     </div>
                   </div>
                 `;
@@ -543,13 +678,1288 @@
     function renderPgWorkingPropertyTab(catId) {
       const cat = CATEGORIES[catId];
       const store = state[catId];
+
       return `
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4 animate-in">
           <div>
             <h2 class="text-base font-extrabold text-slate-900">Add ${cat.placeLabel} & Room</h2>
             <p class="text-xs text-slate-500">Hierarchy: Society &gt; Building &gt; Floor No. &gt; Room No. &amp; Sub-meter</p>
           </div>
+
           <form onsubmit="handleAddPgWorkingUnit(event, '${catId}')" class="space-y-3">
             <div class="grid grid-cols-2 gap-2.5">
-              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Society / Hostel Name *</label><input type="text" id="pw-society" required placeholder="e.g. Gokuldham Society" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" /></div>
-              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Building / Wing Name *</label><input type="text" id="pw-building" required placeholder="e.g. B-Wing / Tower 2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" /></div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Society / Hostel Name *</label>
+                <input type="text" id="pw-society" required placeholder="e.g. Gokuldham Society"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Building / Wing Name *</label>
+                <input type="text" id="pw-building" required placeholder="e.g. B-Wing / Tower 2"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Floor No. *</label>
+                <input type="text" id="pw-floor" required placeholder="e.g. 2nd Floor"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Room / Flat No. *</label>
+                <input type="text" id="pw-room" required placeholder="e.g. 204"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Sharing Capacity (Beds) *</label>
+                <input type="number" id="pw-capacity" required min="1" max="20" value="2"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Monthly Rent / Bed (₹) *</label>
+                <input type="number" id="pw-rent" required min="0" placeholder="e.g. 6500"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-bolt text-amber-500"></i>
+                <span>Electricity Sub-Meter Details</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-1">Prev Reading</label>
+                  <input type="number" id="pw-meter-prev" min="0" value="0"
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-1">Curr Reading</label>
+                  <input type="number" id="pw-meter-curr" min="0" value="0"
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-1">₹ / Unit</label>
+                  <input type="number" id="pw-meter-rate" min="0" step="0.5" value="10"
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-md">
+              <i class="fa-solid fa-plus mr-1"></i> Save Room to Building
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Enrolled Buildings & Rooms (${store.units.length})</h3>
+          </div>
+
+          ${store.units.length === 0 ? `
+            <p class="text-xs text-slate-500 text-center py-6">No rooms added yet. Fill the form above to enroll your first building & room.</p>
+          ` : `
+            <div class="space-y-2.5">
+              ${store.units.map(u => {
+                const occCount = store.occupants.filter(o => o.unitId === u.id).length;
+                const unitsConsumed = Math.max(0, Number(u.meterCurr || 0) - Number(u.meterPrev || 0));
+                const elecBill = unitsConsumed * Number(u.ratePerUnit || 0);
+                return `
+                  <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2">
+                    <div class="flex items-start justify-between">
+                      <div>
+                        <div class="text-xs font-extrabold text-slate-900">
+                          ${escapeHTML(u.society)} — ${escapeHTML(u.building)}
+                        </div>
+                        <div class="text-[11px] text-slate-600 mt-0.5">
+                          Floor: <strong>${escapeHTML(u.floor)}</strong> • Room: <strong>${escapeHTML(u.roomNo)}</strong> • ${occCount}/${u.capacity} Beds Filled
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">
+                          Rent: <strong>${formatINR(u.rentPerBed)}/bed</strong> • Sub-meter: ${unitsConsumed} units (${formatINR(elecBill)})
+                        </div>
+                      </div>
+                      <button onclick="deletePgWorkingUnit('${catId}', '${u.id}')" class="text-slate-400 hover:text-rose-600 p-1">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                      </button>
+                    </div>
+
+                    <div class="flex gap-2 pt-1.5 border-t border-slate-200/70">
+                      <button type="button" onclick="openCloneRoomsModal('${catId}', '${u.id}')"
+                        class="flex-1 py-1.5 px-2.5 rounded-xl bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-bold flex items-center justify-center gap-1.5 hover:bg-brand-100">
+                        <i class="fa-solid fa-copy"></i> Add More Rooms in Same Building
+                      </button>
+                      <button type="button" onclick="openUpdateMeterModal('${catId}', '${u.id}')"
+                        class="py-1.5 px-2.5 rounded-xl bg-slate-200/80 text-slate-800 text-[11px] font-bold flex items-center gap-1">
+                        <i class="fa-solid fa-bolt text-amber-600"></i> Meter
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function handleAddPgWorkingUnit(e, catId) {
+      e.preventDefault();
+      const unit = {
+        id: uid('unit'),
+        society: document.getElementById('pw-society').value.trim(),
+        building: document.getElementById('pw-building').value.trim(),
+        floor: document.getElementById('pw-floor').value.trim(),
+        roomNo: document.getElementById('pw-room').value.trim(),
+        capacity: Number(document.getElementById('pw-capacity').value) || 1,
+        rentPerBed: Number(document.getElementById('pw-rent').value) || 0,
+        meterPrev: Number(document.getElementById('pw-meter-prev').value) || 0,
+        meterCurr: Number(document.getElementById('pw-meter-curr').value) || 0,
+        ratePerUnit: Number(document.getElementById('pw-meter-rate').value) || 0
+      };
+      state[catId].units.push(unit);
+      saveState();
+      showToast(`Room ${unit.roomNo} added to ${unit.building}!`, 'success');
+      renderApp();
+    }
+
+    function openCloneRoomsModal(catId, templateUnitId) {
+      const unit = state[catId].units.find(u => u.id === templateUnitId);
+      if (!unit) return;
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900">Add More Rooms in ${escapeHTML(unit.building)}</h3>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <p class="text-xs text-slate-500">
+            Copy settings from <strong>${escapeHTML(unit.society)} (${escapeHTML(unit.building)})</strong>. Enter 1 or more comma-separated Room/Apartment numbers below.
+          </p>
+          <form onsubmit="handleCloneRooms(event, '${catId}', '${unit.id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">New Room / Apartment Numbers *</label>
+              <input type="text" id="clone-rooms-list" required placeholder="e.g. 205, 206, 301, 302"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Floor No.</label>
+                <input type="text" id="clone-floor" value="${escapeHTML(unit.floor)}"
+                  class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Beds / Room</label>
+                <input type="number" id="clone-cap" min="1" value="${unit.capacity}"
+                  class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Rent / Bed (₹)</label>
+                <input type="number" id="clone-rent" min="0" value="${unit.rentPerBed}"
+                  class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">
+              Create Selected Rooms
+            </button>
+          </form>
+        </div>
+      `);
+    }
+
+    function handleCloneRooms(e, catId, templateUnitId) {
+      e.preventDefault();
+      const template = state[catId].units.find(u => u.id === templateUnitId);
+      if (!template) return;
+      const roomNumbers = document.getElementById('clone-rooms-list').value.split(',').map(r => r.trim()).filter(Boolean);
+      if (roomNumbers.length === 0) {
+        showToast('Enter at least one room number.', 'error');
+        return;
+      }
+      const floor = document.getElementById('clone-floor').value.trim() || template.floor;
+      const capacity = Number(document.getElementById('clone-cap').value) || template.capacity;
+      const rentPerBed = Number(document.getElementById('clone-rent').value) || template.rentPerBed;
+
+      roomNumbers.forEach(rn => {
+        state[catId].units.push({
+          id: uid('unit'),
+          society: template.society,
+          building: template.building,
+          floor,
+          roomNo: rn,
+          capacity,
+          rentPerBed,
+          meterPrev: 0,
+          meterCurr: 0,
+          ratePerUnit: template.ratePerUnit
+        });
+      });
+
+      saveState();
+      closeModal();
+      showToast(`Added ${roomNumbers.length} room(s) to ${template.building}!`, 'success');
+      renderApp();
+    }
+
+    function openUpdateMeterModal(catId, unitId) {
+      const unit = state[catId].units.find(u => u.id === unitId);
+      if (!unit) return;
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900">Sub-Meter: Room ${escapeHTML(unit.roomNo)}</h3>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <form onsubmit="handleUpdateMeter(event, '${catId}', '${unit.id}')" class="space-y-3">
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Prev Reading</label>
+                <input type="number" id="upd-prev" min="0" value="${unit.meterPrev || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Curr Reading</label>
+                <input type="number" id="upd-curr" min="0" value="${unit.meterCurr || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">₹ / Unit</label>
+                <input type="number" id="upd-rate" min="0" step="0.5" value="${unit.ratePerUnit || 10}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500">Electricity cost is split equally among current room occupants.</p>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs">
+              Update Meter & Recalculate Share
+            </button>
+          </form>
+        </div>
+      `);
+    }
+
+    function handleUpdateMeter(e, catId, unitId) {
+      e.preventDefault();
+      const unit = state[catId].units.find(u => u.id === unitId);
+      if (!unit) return;
+      unit.meterPrev = Number(document.getElementById('upd-prev').value) || 0;
+      unit.meterCurr = Number(document.getElementById('upd-curr').value) || 0;
+      unit.ratePerUnit = Number(document.getElementById('upd-rate').value) || 0;
+
+      const roomOccs = state[catId].occupants.filter(o => o.unitId === unitId);
+      if (roomOccs.length > 0) {
+        const totalUnits = Math.max(0, unit.meterCurr - unit.meterPrev);
+        const totalElecCost = totalUnits * unit.ratePerUnit;
+        const perHeadUnits = Math.round((totalUnits / roomOccs.length) * 10) / 10;
+        const perHeadCost = Math.round(totalElecCost / roomOccs.length);
+        roomOccs.forEach(o => {
+          o.elecUnits = perHeadUnits;
+          o.elecDue = perHeadCost;
+        });
+      }
+      saveState();
+      closeModal();
+      showToast('Sub-meter updated!', 'success');
+      renderApp();
+    }
+
+    function deletePgWorkingUnit(catId, unitId) {
+      state[catId].units = state[catId].units.filter(u => u.id !== unitId);
+      state[catId].occupants = state[catId].occupants.filter(o => o.unitId !== unitId);
+      saveState();
+      showToast('Room removed.', 'info');
+      renderApp();
+    }
+
+    function renderPgWorkingOccupantsTab(catId) {
+      const cat = CATEGORIES[catId];
+      const store = state[catId];
+
+      if (!state.upi.id) {
+        return `
+          <div class="bg-white rounded-3xl border border-amber-200 p-6 text-center space-y-3 animate-in">
+            <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">
+              <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <h2 class="text-base font-extrabold text-slate-900">Enroll Your Owner UPI ID First</h2>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Before assigning a room to any ${cat.occupantLabel.toLowerCase()}, please enroll your Owner UPI ID so WhatsApp reminders and UPI QR receipts work automatically.
+            </p>
+            <button onclick="openUpiAndSettingsModal()" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">
+              Enroll Owner UPI Now
+            </button>
+          </div>
+        `;
+      }
+
+      if (store.units.length === 0) {
+        return `
+          <div class="bg-white rounded-3xl border border-brand-200 p-6 text-center space-y-3 animate-in">
+            <div class="w-14 h-14 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center mx-auto text-2xl">
+              <i class="fa-solid fa-building-circle-plus"></i>
+            </div>
+            <h2 class="text-base font-extrabold text-slate-900">Add Society & Building First</h2>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Enroll your Society, Building, Floor No., and Room No. before adding ${cat.occupantsLabel.toLowerCase()}.
+            </p>
+            <button onclick="setTab('property')" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">
+              Go to Add Building / Rooms
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4 animate-in">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Add ${cat.occupantLabel}</h2>
+              <p class="text-xs text-slate-500">UPI Active: <strong class="text-emerald-700">${escapeHTML(state.upi.id)}</strong></p>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-[10px] font-bold">Gate Unlocked</span>
+          </div>
+
+          <form onsubmit="handleAddPgWorkingOccupant(event, '${catId}')" class="space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Select Building & Room *</label>
+              <select id="occ-unit-id" required onchange="syncOccupantDefaultRent('${catId}')"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white focus:border-brand-600 focus:outline-none">
+                ${store.units.map(u => {
+                  const filled = store.occupants.filter(o => o.unitId === u.id).length;
+                  return `<option value="${u.id}">${escapeHTML(u.society)} > ${escapeHTML(u.building)} > Fl ${escapeHTML(u.floor)} > Room ${escapeHTML(u.roomNo)} (${filled}/${u.capacity} beds)</option>`;
+                }).join('')}
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">${cat.occupantLabel} Name *</label>
+                <input type="text" id="occ-name" required placeholder="Full name"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">WhatsApp Mobile *</label>
+                <input type="tel" id="occ-mobile" required pattern="[0-9]{10}" maxlength="10" placeholder="10-digit number"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Monthly Rent (₹) *</label>
+                <input type="number" id="occ-rent" required min="0" value="${store.units[0]?.rentPerBed || 0}"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Electricity Share (₹)</label>
+                <input type="number" id="occ-elec" min="0" value="0"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-md">
+              <i class="fa-solid fa-user-check mr-1"></i> Enroll ${cat.occupantLabel} into Room
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    function syncOccupantDefaultRent(catId) {
+      const unitId = document.getElementById('occ-unit-id').value;
+      const unit = state[catId].units.find(u => u.id === unitId);
+      if (unit) document.getElementById('occ-rent').value = unit.rentPerBed;
+    }
+
+    function handleAddPgWorkingOccupant(e, catId) {
+      e.preventDefault();
+      const unitId = document.getElementById('occ-unit-id').value;
+      const unit = state[catId].units.find(u => u.id === unitId);
+      if (!unit) return;
+
+      const currentInRoom = state[catId].occupants.filter(o => o.unitId === unitId).length;
+      if (currentInRoom >= Number(unit.capacity)) {
+        showToast(`Warning: Room ${unit.roomNo} is already at full capacity (${unit.capacity} beds).`, 'warning');
+      }
+
+      const occ = {
+        id: uid('occ'),
+        unitId,
+        name: document.getElementById('occ-name').value.trim(),
+        mobile: document.getElementById('occ-mobile').value.trim(),
+        rentDue: Number(document.getElementById('occ-rent').value) || 0,
+        elecUnits: 0,
+        elecDue: Number(document.getElementById('occ-elec').value) || 0,
+        paidAmount: 0,
+        joinedAt: new Date().toLocaleDateString('en-IN')
+      };
+      state[catId].occupants.push(occ);
+      saveState();
+      showToast(`${occ.name} enrolled in Room ${unit.roomNo}!`, 'success');
+      setTab('dashboard');
+    }
+
+    function markPgWorkingPaid(catId, occId) {
+      const occ = state[catId].occupants.find(o => o.id === occId);
+      if (!occ) return;
+      occ.paidAmount = Number(occ.rentDue || 0) + Number(occ.elecDue || 0);
+      saveState();
+      showToast(`Payment recorded for ${occ.name}!`, 'success');
+      renderApp();
+    }
+
+    function deletePgWorkingOccupant(catId, occId) {
+      state[catId].occupants = state[catId].occupants.filter(o => o.id !== occId);
+      saveState();
+      showToast('Occupant removed.', 'info');
+      renderApp();
+    }
+
+    function sendPgWorkingWhatsApp(catId, occId) {
+      const occ = state[catId].occupants.find(o => o.id === occId);
+      if (!occ) return;
+      const unit = state[catId].units.find(u => u.id === occ.unitId) || {};
+      const totalBill = Number(occ.rentDue || 0) + Number(occ.elecDue || 0);
+      const balance = Math.max(0, totalBill - Number(occ.paidAmount || 0));
+      const upiLink = state.upi.id ? `upi://pay?pa=${encodeURIComponent(state.upi.id)}&pn=${encodeURIComponent(state.upi.payeeName || 'NiwasBook')}&am=${balance}&cu=INR` : '';
+
+      const text = `Hello ${occ.name},\nYour NiwasBook statement for *${unit.society || ''} (${unit.building || ''}, Room ${unit.roomNo || ''})*:\n• Rent: ${formatINR(occ.rentDue)}\n• Electricity: ${formatINR(occ.elecDue)}\n• *Total Pending: ${formatINR(balance)}*\n\nPay via UPI ID: *${state.upi.id || 'Not Set'}*\n${upiLink ? `Direct UPI Link: ${upiLink}` : ''}\n- Sent via NiwasBook`;
+      window.open(`https://wa.me/91${occ.mobile}?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    /**
+     * ============================================================================
+     * CATEGORY 2: SCHOOL BOARDING
+     * ============================================================================
+     */
+    function renderSchoolDashboard() {
+      const store = state.school;
+      const totalCapacity = store.classes.reduce((sum, c) => sum + Number(c.capacity || 0), 0);
+      const enrolledCount = store.boarders.length;
+
+      let pendingTermFee = 0;
+      let collectedTotal = 0;
+
+      store.boarders.forEach(b => {
+        const cls = store.classes.find(c => c.id === b.classId) || {};
+        const perTermFee = Number(cls.stayFee || 0) + Number(cls.laundryFee || 0) + Number(cls.messFee || 0);
+        if (b.paidTerm1) collectedTotal += perTermFee; else pendingTermFee += perTermFee;
+        if (b.paidTerm2) collectedTotal += perTermFee; else pendingTermFee += perTermFee;
+      });
+
+      return `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Boarding Capacity</span>
+              <i class="fa-solid fa-school text-blue-600"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900">${totalCapacity}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${store.classes.length} Class Grade(s)</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Enrolled Boarders</span>
+              <i class="fa-solid fa-children text-brand-500"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900">${enrolledCount}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${Math.max(0, totalCapacity - enrolledCount)} Seats open</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Pending Term Fee</span>
+              <i class="fa-solid fa-hourglass-half text-rose-500"></i>
+            </div>
+            <div class="text-xl font-extrabold text-rose-600">${formatINR(pendingTermFee)}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Across Term 1 & Term 2</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+              <span>Collected (2 Terms/Yr)</span>
+              <i class="fa-solid fa-circle-check text-emerald-500"></i>
+            </div>
+            <div class="text-xl font-extrabold text-emerald-600">${formatINR(collectedTotal)}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Term 1 + Term 2 received</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="setTab('property')" class="p-3 rounded-2xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2">
+            <i class="fa-solid fa-plus text-blue-400"></i><span>Enroll School / Class</span>
+          </button>
+          <button onclick="setTab('occupants')" class="p-3 rounded-2xl bg-brand-600 text-white text-xs font-bold flex items-center justify-center gap-2">
+            <i class="fa-solid fa-user-plus"></i><span>Add Boarder</span>
+          </button>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">Boarders & Parent Term Fee Ledger</h2>
+            <span class="text-[11px] text-slate-400">2 Terms / Year</span>
+          </div>
+          ${enrolledCount === 0 ? `
+            <div class="text-center py-8 px-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <p class="text-xs font-bold text-slate-700">No school boarders enrolled yet</p>
+              <p class="text-[11px] text-slate-500 mt-1">First enroll School Name &gt; Class Grade &gt; Stay/Laundry/Mess fees.</p>
+            </div>
+          ` : `<div class="space-y-3">${store.boarders.map(b => {
+            const cls = store.classes.find(c => c.id === b.classId) || {};
+            const perTerm = Number(cls.stayFee || 0) + Number(cls.laundryFee || 0) + Number(cls.messFee || 0);
+            return `
+              <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(b.studentName)}</div>
+                    <div class="text-[11px] text-slate-600">${escapeHTML(cls.schoolName || '')} • <strong>Class ${escapeHTML(cls.classGrade || '')}</strong></div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Parent: <strong>${escapeHTML(b.parentName)}</strong> (+91 ${escapeHTML(b.parentMobile)})</div>
+                  </div>
+                  <button onclick="deleteSchoolBoarder('${b.id}')" class="text-slate-400 hover:text-rose-600 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="toggleSchoolTerm('${b.id}', 1)" class="py-2 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-between ${b.paidTerm1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-rose-200 text-rose-700'}">
+                    <span>Term 1 (${formatINR(perTerm)})</span>
+                    <i class="fa-solid ${b.paidTerm1 ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-rose-500'}"></i>
+                  </button>
+                  <button onclick="toggleSchoolTerm('${b.id}', 2)" class="py-2 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-between ${b.paidTerm2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-rose-200 text-rose-700'}">
+                    <span>Term 2 (${formatINR(perTerm)})</span>
+                    <i class="fa-solid ${b.paidTerm2 ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-rose-500'}"></i>
+                  </button>
+                </div>
+                <button onclick="notifySchoolParentWhatsApp('${b.id}')" class="w-full py-2 rounded-xl bg-[#25D366] text-white text-[11px] font-bold flex items-center justify-center gap-1.5">
+                  <i class="fa-brands fa-whatsapp text-sm"></i> Send Fee Alert to Parent
+                </button>
+              </div>`;
+          }).join('')}</div>`}
+        </div>
+      `;
+    }
+
+    function renderSchoolClassTab() {
+      const store = state.school;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4 animate-in">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Enroll School & Class Grade Fees</h2>
+            <p class="text-xs text-slate-500">School / Institution &gt; Class Grade &gt; Stay, Laundry &amp; Mess Fees (Per Term)</p>
+          </div>
+          <form onsubmit="handleAddSchoolClass(event)" class="space-y-3">
+            <input type="text" id="sch-name" required placeholder="School / Institution Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <div class="grid grid-cols-2 gap-2.5">
+              <input type="text" id="sch-grade" required placeholder="Class / Grade (e.g. Grade 8)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="number" id="sch-cap" required min="1" value="30" placeholder="Capacity" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input type="number" id="sch-stay" required min="0" placeholder="Stay (₹)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="number" id="sch-laundry" required min="0" placeholder="Laundry (₹)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="number" id="sch-mess" required min="0" placeholder="Mess (₹)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">Save School Class Grade</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">Enrolled Class Grades (${store.classes.length})</h3>
+          ${store.classes.length === 0 ? `<p class="text-xs text-slate-500 text-center py-4">No class grades added yet.</p>` : store.classes.map(c => `
+            <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-extrabold text-slate-900">${escapeHTML(c.schoolName)} — Class ${escapeHTML(c.classGrade)}</div>
+                <div class="text-[11px] text-slate-600">Capacity: ${c.capacity} • Term Fee: <strong>${formatINR(Number(c.stayFee)+Number(c.laundryFee)+Number(c.messFee))}</strong></div>
+              </div>
+              <button onclick="deleteSchoolClass('${c.id}')" class="text-slate-400 hover:text-rose-600 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button>
+            </div>`).join('')}
+        </div>
+      `;
+    }
+
+    function handleAddSchoolClass(e) {
+      e.preventDefault();
+      state.school.classes.push({
+        id: uid('cls'),
+        schoolName: document.getElementById('sch-name').value.trim(),
+        classGrade: document.getElementById('sch-grade').value.trim(),
+        capacity: Number(document.getElementById('sch-cap').value) || 1,
+        stayFee: Number(document.getElementById('sch-stay').value) || 0,
+        laundryFee: Number(document.getElementById('sch-laundry').value) || 0,
+        messFee: Number(document.getElementById('sch-mess').value) || 0
+      });
+      saveState();
+      showToast('School class & term fee structure saved!', 'success');
+      renderApp();
+    }
+
+    function deleteSchoolClass(id) {
+      state.school.classes = state.school.classes.filter(c => c.id !== id);
+      state.school.boarders = state.school.boarders.filter(b => b.classId !== id);
+      saveState();
+      renderApp();
+    }
+
+    function renderSchoolBoardersTab() {
+      const store = state.school;
+      if (store.classes.length === 0) {
+        return `<div class="bg-white rounded-3xl border border-blue-200 p-6 text-center space-y-3 animate-in"><h2 class="text-base font-extrabold text-slate-900">Enroll School & Class Grade First</h2><button onclick="setTab('property')" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs">Enroll School & Class</button></div>`;
+      }
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4 animate-in">
+          <h2 class="text-base font-extrabold text-slate-900">Add Boarder & Parent Contact</h2>
+          <form onsubmit="handleAddSchoolBoarder(event)" class="space-y-3">
+            <select id="brd-class-id" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+              ${store.classes.map(c => `<option value="${c.id}">${escapeHTML(c.schoolName)} — Class ${escapeHTML(c.classGrade)}</option>`).join('')}
+            </select>
+            <input type="text" id="brd-student" required placeholder="Child / Student Full Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <div class="grid grid-cols-2 gap-2.5">
+              <input type="text" id="brd-parent-name" required placeholder="Parent Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="tel" id="brd-parent-mobile" required pattern="[0-9]{10}" maxlength="10" placeholder="Parent Mobile" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">Enroll Boarder & Link Parent</button>
+          </form>
+        </div>`;
+    }
+
+    function handleAddSchoolBoarder(e) {
+      e.preventDefault();
+      state.school.boarders.push({
+        id: uid('brd'),
+        classId: document.getElementById('brd-class-id').value,
+        studentName: document.getElementById('brd-student').value.trim(),
+        parentName: document.getElementById('brd-parent-name').value.trim(),
+        parentMobile: document.getElementById('brd-parent-mobile').value.trim(),
+        paidTerm1: false, paidTerm2: false
+      });
+      saveState();
+      showToast('Boarder & parent contact enrolled!', 'success');
+      setTab('dashboard');
+    }
+
+    function toggleSchoolTerm(boarderId, termNum) {
+      const b = state.school.boarders.find(x => x.id === boarderId);
+      if (!b) return;
+      if (termNum === 1) b.paidTerm1 = !b.paidTerm1;
+      if (termNum === 2) b.paidTerm2 = !b.paidTerm2;
+      saveState();
+      renderApp();
+    }
+
+    function deleteSchoolBoarder(id) {
+      state.school.boarders = state.school.boarders.filter(b => b.id !== id);
+      saveState();
+      renderApp();
+    }
+
+    function notifySchoolParentWhatsApp(boarderId) {
+      const b = state.school.boarders.find(x => x.id === boarderId);
+      if (!b) return;
+      const cls = state.school.classes.find(c => c.id === b.classId) || {};
+      const perTerm = Number(cls.stayFee || 0) + Number(cls.laundryFee || 0) + Number(cls.messFee || 0);
+      const text = `Dear ${b.parentName},\nBoarding update for *${b.studentName}* (${cls.schoolName || ''}, Class ${cls.classGrade || ''}):\n• Term 1 (${formatINR(perTerm)}): ${b.paidTerm1 ? 'PAID' : 'PENDING'}\n• Term 2 (${formatINR(perTerm)}): ${b.paidTerm2 ? 'PAID' : 'PENDING'}\n${state.upi.id ? `Owner UPI ID: *${state.upi.id}*` : ''}\n- Warden, NiwasBook`;
+      window.open(`https://wa.me/91${b.parentMobile}?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    function renderSchoolMealPlanTab() {
+      const store = state.school;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4 animate-in">
+          <h2 class="text-base font-extrabold text-slate-900">Set & Circulate Boarding Meal Plan</h2>
+          <form onsubmit="handleSaveSchoolMeal(event)" class="space-y-3">
+            <input type="text" id="meal-day" required placeholder="Day / Schedule Label" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" id="meal-bf" required placeholder="Breakfast" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" id="meal-ln" required placeholder="Lunch" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" id="meal-dn" required placeholder="Dinner" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">Save Meal Plan & Notify Parents</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">Circulated Meal Plans (${store.mealPlan.length})</h3>
+          ${store.mealPlan.map(m => `<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-1"><div class="text-xs font-extrabold text-brand-700">${escapeHTML(m.day)}</div><div class="text-[11px]"><strong>Breakfast:</strong> ${escapeHTML(m.breakfast)}</div><div class="text-[11px]"><strong>Lunch:</strong> ${escapeHTML(m.lunch)}</div><div class="text-[11px]"><strong>Dinner:</strong> ${escapeHTML(m.dinner)}</div></div>`).join('')}
+        </div>`;
+    }
+
+    function handleSaveSchoolMeal(e) {
+      e.preventDefault();
+      const entry = {
+        id: uid('meal'),
+        day: document.getElementById('meal-day').value.trim(),
+        breakfast: document.getElementById('meal-bf').value.trim(),
+        lunch: document.getElementById('meal-ln').value.trim(),
+        dinner: document.getElementById('meal-dn').value.trim(),
+        updatedAt: new Date().toLocaleDateString('en-IN')
+      };
+      state.school.mealPlan.unshift(entry);
+      state.notices.unshift({
+        id: uid('ntc'), category: 'school', title: `Meal Plan Updated: ${entry.day}`,
+        message: `Breakfast: ${entry.breakfast} | Lunch: ${entry.lunch} | Dinner: ${entry.dinner}`,
+        targetGroup: `Parents of ${state.school.boarders.length} Boarder(s)`,
+        createdAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      });
+      saveState();
+      showToast('Meal plan saved & circulated!', 'success');
+      renderApp();
+    }
+
+    /**
+     * ============================================================================
+     * CATEGORY 3: COLLEGE HOSTEL
+     * ============================================================================
+     */
+    function renderCollegeDashboard() {
+      const store = state.college;
+      const totalCapacity = store.rooms.reduce((sum, r) => sum + Number(r.capacity || 0), 0);
+      const activeHostellers = store.hostellers.length;
+      let pendingDues = 0, collectedTotal = 0;
+      store.hostellers.forEach(h => {
+        const room = store.rooms.find(r => r.id === h.roomId) || {};
+        const perSem = Number(room.hostelFee || 0) + Number(room.messFee || 0);
+        if (h.paidSem1) collectedTotal += perSem; else pendingDues += perSem;
+        if (h.paidSem2) collectedTotal += perSem; else pendingDues += perSem;
+      });
+      return `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs"><div class="text-slate-500 text-xs font-semibold mb-1">Hostel Bed Capacity</div><div class="text-2xl font-extrabold text-slate-900">${totalCapacity}</div></div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs"><div class="text-slate-500 text-xs font-semibold mb-1">Active Hostellers</div><div class="text-2xl font-extrabold text-slate-900">${activeHostellers}</div></div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs"><div class="text-slate-500 text-xs font-semibold mb-1">Pending Dues</div><div class="text-xl font-extrabold text-rose-600">${formatINR(pendingDues)}</div></div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs"><div class="text-slate-500 text-xs font-semibold mb-1">Collected (2 Sem/Yr)</div><div class="text-xl font-extrabold text-emerald-600">${formatINR(collectedTotal)}</div></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="setTab('property')" class="p-3 rounded-2xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-plus text-indigo-400"></i><span>Enroll College / Block</span></button>
+          <button onclick="setTab('occupants')" class="p-3 rounded-2xl bg-brand-600 text-white text-xs font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-user-plus"></i><span>Add Hosteller</span></button>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Active Hostellers & Semester Ledger</h2>
+          ${store.hostellers.length === 0 ? `<p class="text-xs text-slate-500 text-center py-4">No college hostellers enrolled yet.</p>` : store.hostellers.map(h => {
+            const room = store.rooms.find(r => r.id === h.roomId) || {};
+            const perSem = Number(room.hostelFee || 0) + Number(room.messFee || 0);
+            return `
+              <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+                <div class="flex justify-between">
+                  <div>
+                    <div class="text-sm font-bold text-slate-900">${escapeHTML(h.studentName)}</div>
+                    <div class="text-[11px] text-slate-600">${escapeHTML(room.collegeName || '')} • ${escapeHTML(room.blockName || '')} • Room ${escapeHTML(room.roomNo || '')}</div>
+                  </div>
+                  <button onclick="deleteCollegeHosteller('${h.id}')" class="text-slate-400 hover:text-rose-600 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="toggleCollegeSem('${h.id}', 1)" class="py-2 px-2.5 rounded-xl text-[11px] font-bold border flex justify-between ${h.paidSem1 ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-rose-200 text-rose-700'}"><span>Sem 1 (${formatINR(perSem)})</span><i class="fa-solid ${h.paidSem1 ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-rose-500'}"></i></button>
+                  <button onclick="toggleCollegeSem('${h.id}', 2)" class="py-2 px-2.5 rounded-xl text-[11px] font-bold border flex justify-between ${h.paidSem2 ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-rose-200 text-rose-700'}"><span>Sem 2 (${formatINR(perSem)})</span><i class="fa-solid ${h.paidSem2 ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-rose-500'}"></i></button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function renderCollegeBlockTab() {
+      const store = state.college;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4 animate-in">
+          <h2 class="text-base font-extrabold text-slate-900">Enroll College, Block & Room</h2>
+          <form onsubmit="handleAddCollegeRoom(event)" class="space-y-3">
+            <input type="text" id="col-name" required placeholder="College / University Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <div class="grid grid-cols-2 gap-2.5">
+              <input type="text" id="col-block" required placeholder="Building / Block Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="text" id="col-room" required placeholder="Room No." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input type="number" id="col-cap" required min="1" value="3" placeholder="Beds" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="number" id="col-hfee" required min="0" placeholder="Hostel Fee" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="number" id="col-mfee" required min="0" placeholder="Mess Fee" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">Save College Hostel Room</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">Enrolled Blocks & Rooms (${store.rooms.length})</h3>
+          ${store.rooms.map(r => `<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex justify-between"><div><div class="text-xs font-extrabold">${escapeHTML(r.collegeName)} — ${escapeHTML(r.blockName)} (${escapeHTML(r.roomNo)})</div></div><button onclick="deleteCollegeRoom('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button></div>`).join('')}
+        </div>`;
+    }
+
+    function handleAddCollegeRoom(e) {
+      e.preventDefault();
+      state.college.rooms.push({
+        id: uid('crm'),
+        collegeName: document.getElementById('col-name').value.trim(),
+        blockName: document.getElementById('col-block').value.trim(),
+        roomNo: document.getElementById('col-room').value.trim(),
+        capacity: Number(document.getElementById('col-cap').value) || 1,
+        hostelFee: Number(document.getElementById('col-hfee').value) || 0,
+        messFee: Number(document.getElementById('col-mfee').value) || 0
+      });
+      saveState(); showToast('College block & room added!', 'success'); renderApp();
+    }
+
+    function deleteCollegeRoom(id) {
+      state.college.rooms = state.college.rooms.filter(r => r.id !== id);
+      state.college.hostellers = state.college.hostellers.filter(h => h.roomId !== id);
+      saveState(); renderApp();
+    }
+
+    function renderCollegeHostellersTab() {
+      const store = state.college;
+      if (store.rooms.length === 0) return `<div class="bg-white rounded-3xl border border-indigo-200 p-6 text-center space-y-3"><h2 class="text-base font-extrabold">Enroll College & Block Room First</h2><button onclick="setTab('property')" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs">Enroll College & Block</button></div>`;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
+          <h2 class="text-base font-extrabold text-slate-900">Add College Hosteller</h2>
+          <form onsubmit="handleAddCollegeHosteller(event)" class="space-y-3">
+            <select id="hst-room-id" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+              ${store.rooms.map(r => `<option value="${r.id}">${escapeHTML(r.collegeName)} > ${escapeHTML(r.blockName)} > Room ${escapeHTML(r.roomNo)}</option>`).join('')}
+            </select>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input type="text" id="hst-student" required placeholder="Student Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="tel" id="hst-smobile" required pattern="[0-9]{10}" maxlength="10" placeholder="Student Mobile" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input type="text" id="hst-pname" required placeholder="Guardian Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <input type="tel" id="hst-pmobile" required pattern="[0-9]{10}" maxlength="10" placeholder="Guardian Mobile" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-brand-600 text-white font-bold text-xs">Enroll College Hosteller</button>
+          </form>
+        </div>`;
+    }
+
+    function handleAddCollegeHosteller(e) {
+      e.preventDefault();
+      state.college.hostellers.push({
+        id: uid('hst'),
+        roomId: document.getElementById('hst-room-id').value,
+        studentName: document.getElementById('hst-student').value.trim(),
+        studentMobile: document.getElementById('hst-smobile').value.trim(),
+        parentName: document.getElementById('hst-pname').value.trim(),
+        parentMobile: document.getElementById('hst-pmobile').value.trim(),
+        paidSem1: false, paidSem2: false
+      });
+      saveState(); showToast('College hosteller enrolled!', 'success'); setTab('dashboard');
+    }
+
+    function toggleCollegeSem(hostellerId, semNum) {
+      const h = state.college.hostellers.find(x => x.id === hostellerId);
+      if (!h) return;
+      if (semNum === 1) h.paidSem1 = !h.paidSem1;
+      if (semNum === 2) h.paidSem2 = !h.paidSem2;
+      saveState(); renderApp();
+    }
+
+    function deleteCollegeHosteller(id) {
+      state.college.hostellers = state.college.hostellers.filter(h => h.id !== id);
+      saveState(); renderApp();
+    }
+
+    function renderCollegeMessTab() {
+      const store = state.college;
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
+          <h2 class="text-base font-extrabold text-slate-900">College Hostel Mess Timetable</h2>
+          <form onsubmit="handleAddCollegeMess(event)" class="space-y-2.5">
+            <input type="text" id="cmess-day" required placeholder="Day (e.g. Monday - Wednesday)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" id="cmess-bf" required placeholder="Breakfast" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" id="cmess-ln" required placeholder="Lunch" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" id="cmess-dn" required placeholder="Dinner" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs">Add to Mess Timetable</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
+          ${store.messTimetable.map(m => `<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-1"><div class="text-xs font-extrabold text-indigo-700">${escapeHTML(m.day)}</div><div class="text-[11px]"><strong>Breakfast:</strong> ${escapeHTML(m.breakfast)}</div><div class="text-[11px]"><strong>Lunch:</strong> ${escapeHTML(m.lunch)}</div><div class="text-[11px]"><strong>Dinner:</strong> ${escapeHTML(m.dinner)}</div></div>`).join('')}
+        </div>`;
+    }
+
+    function handleAddCollegeMess(e) {
+      e.preventDefault();
+      state.college.messTimetable.push({
+        id: uid('cm'),
+        day: document.getElementById('cmess-day').value.trim(),
+        breakfast: document.getElementById('cmess-bf').value.trim(),
+        lunch: document.getElementById('cmess-ln').value.trim(),
+        dinner: document.getElementById('cmess-dn').value.trim()
+      });
+      saveState(); showToast('Mess timetable updated!', 'success'); renderApp();
+    }
+
+    /**
+     * ============================================================================
+     * SHARED OWNER NOTICES TAB
+     * ============================================================================
+     */
+    function renderNoticesTab(catId) {
+      const cat = CATEGORIES[catId];
+      const catNotices = state.notices.filter(n => n.category === catId);
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
+          <h2 class="text-base font-extrabold text-slate-900">Send Official Notice (${cat.shortLabel})</h2>
+          <form onsubmit="handlePostNotice(event, '${catId}')" class="space-y-3">
+            <input type="text" id="ntc-title" required placeholder="Notice Title" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <textarea id="ntc-msg" required rows="3" placeholder="Write your notice details here..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md"><i class="fa-solid fa-paper-plane mr-1"></i> Publish Notice</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">Sent Notices (${catNotices.length})</h3>
+          ${catNotices.map(n => `<div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1"><div class="flex justify-between gap-2"><div class="text-xs font-extrabold">${escapeHTML(n.title)}</div><span class="text-[10px] text-slate-400">${escapeHTML(n.createdAt)}</span></div><p class="text-xs text-slate-600">${escapeHTML(n.message)}</p></div>`).join('')}
+        </div>`;
+    }
+
+    function handlePostNotice(e, catId) {
+      e.preventDefault();
+      state.notices.unshift({
+        id: uid('ntc'), category: catId,
+        title: document.getElementById('ntc-title').value.trim(),
+        message: document.getElementById('ntc-msg').value.trim(),
+        targetGroup: `All ${CATEGORIES[catId].occupantsLabel}`,
+        createdAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      });
+      saveState(); showToast('Notice published successfully!', 'success'); renderApp();
+    }
+
+    /**
+     * ============================================================================
+     * RESIDENT / PARENT / COLLEGE HOSTELLER VIEWPORT
+     * ============================================================================
+     */
+    function renderMemberPortal() {
+      const user = state.currentUser;
+      const root = document.getElementById('root-view');
+      const mob = user.mobile;
+
+      const pgMatches = state.pg.occupants.filter(o => o.mobile === mob).map(o => ({ ...o, catId: 'pg' }));
+      const schoolMatches = state.school.boarders.filter(b => b.parentMobile === mob);
+      const collegeMatches = state.college.hostellers.filter(h => h.studentMobile === mob || h.parentMobile === mob);
+      const roleMeta = ROLES.find(r => r.id === user.role) || ROLES[1];
+
+      root.innerHTML = `
+        <header class="bg-slate-900 text-white px-4 py-4 sticky top-0 z-30 shadow-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white">
+                <i class="fa-solid ${roleMeta.icon}"></i>
+              </div>
+              <div>
+                <h1 class="text-sm font-extrabold">${escapeHTML(user.name)}</h1>
+                <p class="text-[11px] text-slate-300">${roleMeta.label} • +91 ${escapeHTML(mob)}</p>
+              </div>
+            </div>
+            <button onclick="openProfileSwitcherModal()" class="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-bold">
+              Switch Role
+            </button>
+          </div>
+        </header>
+
+        <main class="flex-1 p-4 space-y-4 overflow-y-auto">
+          ${(pgMatches.length === 0 && schoolMatches.length === 0 && collegeMatches.length === 0) ? `
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3 animate-in">
+              <div class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-link-slash"></i>
+              </div>
+              <h2 class="text-base font-extrabold text-slate-900">No Active Room Linked to +91 ${escapeHTML(mob)}</h2>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Ask your PG Owner, School Warden, or College Hostel Admin to enroll your mobile number (<strong>+91 ${escapeHTML(mob)}</strong>) in NiwasBook.
+              </p>
+              <button onclick="openProfileSwitcherModal()" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs">
+                Switch to Owner / Warden View to Enroll
+              </button>
+            </div>
+          ` : ''}
+
+          ${pgMatches.map(occ => {
+            const unit = state.pg.units.find(u => u.id === occ.unitId) || {};
+            const total = Number(occ.rentDue || 0) + Number(occ.elecDue || 0);
+            const balance = Math.max(0, total - Number(occ.paidAmount || 0));
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-brand-50 text-brand-700 text-[10px] font-bold uppercase">${CATEGORIES[occ.catId].label}</span>
+                  <span class="text-xs font-extrabold ${balance === 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                    ${balance === 0 ? 'ALL DUES CLEARED' : `DUE: ${formatINR(balance)}`}
+                  </span>
+                </div>
+                <div>
+                  <h3 class="text-base font-extrabold text-slate-900">${escapeHTML(unit.society || '')} • ${escapeHTML(unit.building || '')}</h3>
+                  <p class="text-xs text-slate-500">Floor ${escapeHTML(unit.floor || '')} • Room ${escapeHTML(unit.roomNo || '')}</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl">
+                  <div>Rent: <strong>${formatINR(occ.rentDue)}</strong></div>
+                  <div>Electricity: <strong>${formatINR(occ.elecDue)}</strong></div>
+                </div>
+              </div>`;
+          }).join('')}
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+            <h3 class="text-sm font-bold text-slate-900">Recent Notices & Meal Updates (${state.notices.length})</h3>
+            ${state.notices.length === 0 ? `<p class="text-xs text-slate-500 py-4 text-center">No notices posted yet.</p>` : state.notices.map(n => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="flex justify-between text-xs font-bold"><span>${escapeHTML(n.title)}</span><span class="text-[10px] font-normal text-slate-400">${escapeHTML(n.createdAt)}</span></div>
+                <p class="text-xs text-slate-600">${escapeHTML(n.message)}</p>
+              </div>`).join('')}
+          </div>
+        </main>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * MODALS: UPI, QR, PROFILE SWITCHER
+     * ============================================================================
+     */
+    function openUpiAndSettingsModal() {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900">Owner UPI & Backup Settings</h3>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <form onsubmit="handleSaveOwnerUpi(event)" class="space-y-3">
+            <input type="text" id="upi-id-input" required value="${escapeHTML(state.upi.id)}" placeholder="yourname@okicici" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" id="upi-name-input" required value="${escapeHTML(state.upi.payeeName || state.currentUser?.name || '')}" placeholder="PG / Hostel Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs" />
+            <button type="submit" class="w-full py-3 rounded-2xl bg-brand-600 text-white font-bold text-xs shadow-md">Save Owner UPI Details</button>
+          </form>
+          <div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200">
+            <button type="button" onclick="exportJsonBackup()" class="py-2.5 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold">Export JSON</button>
+            <button type="button" onclick="resetAllData()" class="py-2.5 px-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">Clear All Data</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function handleSaveOwnerUpi(e) {
+      e.preventDefault();
+      state.upi.id = document.getElementById('upi-id-input').value.trim();
+      state.upi.payeeName = document.getElementById('upi-name-input').value.trim();
+      saveState(); closeModal(); showToast(`Owner UPI (${state.upi.id}) enrolled!`, 'success'); renderApp();
+    }
+
+    function openUpiQrModal(payerName, amount, note) {
+      if (!state.upi.id) { showToast('Please enroll your Owner UPI ID first.', 'warning'); openUpiAndSettingsModal(); return; }
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(state.upi.id)}&pn=${encodeURIComponent(state.upi.payeeName || 'NiwasBook')}&am=${Number(amount) || 0}&tn=${encodeURIComponent(note)}&cu=INR`;
+      openModal(`
+        <div class="text-center space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-brand-600 uppercase">Scan & Pay via UPI</span>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="text-sm font-extrabold">${escapeHTML(payerName)}</div>
+          <div class="text-2xl font-black text-emerald-600">${formatINR(amount)}</div>
+          <div id="qr-canvas-box" class="flex justify-center p-4 bg-white rounded-2xl border border-slate-200 mx-auto w-fit"></div>
+          <a href="${upiUrl}" class="block w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-md">Open UPI App to Pay</a>
+        </div>
+      `);
+      setTimeout(() => {
+        const target = document.getElementById('qr-canvas-box');
+        if (target && typeof QRCode !== 'undefined') new QRCode(target, { text: upiUrl, width: 180, height: 180 });
+      }, 40);
+    }
+
+    function openProfileSwitcherModal() {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900">Account & Role Switcher</h3>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+            <div class="font-bold text-slate-900">${escapeHTML(state.currentUser.name)}</div>
+            <div class="text-slate-500">+91 ${escapeHTML(state.currentUser.mobile)} • ${escapeHTML(state.currentUser.email)}</div>
+          </div>
+          <div class="space-y-1.5">
+            ${ROLES.map(r => `
+              <button onclick="switchCurrentUserRole('${r.id}')" class="w-full p-2.5 rounded-xl border text-left text-xs font-bold flex items-center justify-between ${state.currentUser.role === r.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200 text-slate-700'}">
+                <span><i class="fa-solid ${r.icon} mr-2"></i>${r.label}</span>
+                ${state.currentUser.role === r.id ? '<i class="fa-solid fa-check"></i>' : ''}
+              </button>`).join('')}
+          </div>
+          <button onclick="closeModal(); logoutUser();" class="w-full py-3 rounded-2xl bg-rose-600 text-white font-bold text-xs">Sign Out / Create New Account</button>
+        </div>
+      `);
+    }
+
+    function switchCurrentUserRole(roleId) {
+      state.currentUser.role = roleId; saveState(); closeModal(); renderApp();
+    }
+
+    function exportJsonBackup() {
+      const a = document.createElement('a');
+      a.href = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+      a.download = `niwasbook_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    function resetAllData() {
+      const keepUser = state.currentUser;
+      state = getEmptyState(); state.currentUser = keepUser;
+      saveState(); closeModal(); renderApp();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderApp);
+  </script>
+
+  <link rel="manifest" href="./manifest.json">
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+    }
+  </script>
+
+  <!-- Supabase & jsPDF -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="niwasbook-sync.js?v=10"></script>
+
+  <!-- Unified Cloud Sync Bridge + Magic Link Auto-Login -->
+  <script>
+    let pendingInvites = [];
+    let inviteChannel = null;
+
+    // 1. Auto-login when returning from clicking Supabase Email Verification Link
+    if (typeof sb !== 'undefined' && sb.auth) {
+      sb.auth.onAuthStateChange((event, session) => {
+        if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user && !state.currentUser) {
+          const saved = JSON.parse(localStorage.getItem('niwas_auth_draft') || '{}');
+          state.currentUser = {
+            id: session.user.id,
+            name: saved.name || session.user.email.split('@')[0],
+            mobile: saved.mobile || '',
+            email: session.user.email,
+            role: saved.role || 'owner'
+          };
+          localStorage.removeItem('niwas_auth_draft');
+          saveState();
+          showToast(`Verified & Welcome, ${state.currentUser.name}!`, 'success');
+          renderApp();
+          if (state.currentUser.role !== 'owner') {
+            setTimeout(syncMemberCloudData, 300);
+          }
+        }
+      });
+    }
+
+    // 2. Hook Owner's "Add Tenant" button to send a real Supabase invite
+    const _origHandleAddPgWorkingOccupant = handleAddPgWorkingOccupant;
+    handleAddPgWorkingOccupant = async function (e, catId) {
+      _origHandleAddPgWorkingOccupant(e, catId);
+      if (!window.NiwasSync) return;
+      try {
+        const occ = state[catId].occupants[state[catId].occupants.length - 1];
+        const unit = state[catId].units.find(u => u.id === occ.unitId) || {};
+        await window.NiwasSync.sendTenantInvite({
+          ownerId: state.currentUser?.mobile || 'owner',
+          ownerName: state.currentUser?.name || 'Owner',
+          propertyName: `${unit.society || 'PG'} (${unit.building || ''})`.trim(),
+          roomNumber: unit.roomNo || '',
+          bedLabel: '',
+          tenantPhone: occ.mobile,
+          monthlyRent: occ.rentDue
+        });
+        showToast(`Live invite sent to +91 ${occ.mobile}!`, 'success');
+      } catch (err) {
+        showToast('Saved locally, but cloud invite failed: ' + err.message, 'warning');
+      }
+    };
+
+    // 3. Fetch pending invites for the signed-in Resident/Parent/Hosteller
+    async function syncMemberCloudData() {
+      if (!window.NiwasSync || !state.currentUser || state.currentUser.role === 'owner') return;
+      try {
+        pendingInvites = await window.NiwasSync.getPendingInvites(state.currentUser.mobile);
+        if (!inviteChannel) {
+          inviteChannel = window.NiwasSync.watchTenantInvites(state.currentUser.mobile, (updated) => {
+            pendingInvites = updated;
+            renderMemberPortal();
+            if (updated.length > 0) showToast(`You have ${updated.length} new room invitation(s)!`, 'info');
+          });
+        }
+        renderCloudNotificationSection();
+      } catch (err) {
+        console.error('Cloud sync error:', err);
+      }
+    }
+
+    // 4. Render Notifications card at top of Member Portal
+    function renderCloudNotificationSection() {
+      const main = document.querySelector('#root-view main');
+      if (!main || !state.currentUser || state.currentUser.role === 'owner') return;
+
+      let box = document.getElementById('niwas-cloud-notifications');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'niwas-cloud-notifications';
+        box.className = 'space-y-3 mb-4';
+        main.prepend(box);
+      }
+
+      if (pendingInvites.length === 0) {
+        box.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2 text-slate-600 font-semibold">
+              <i class="fa-solid fa-bell text-brand-500"></i>
+              <span>Room Invitations</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[10px]">0 Pending</span>
+              <button onclick="syncMemberCloudData()" class="text-brand-600 font-bold"><i class="fa-solid fa-rotate-right"></i></button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="bg-amber-50 rounded-2xl border border-amber-300 p-4 space-y-3 animate-in">
+          <div class="flex items-center gap-2 text-amber-900 font-extrabold text-sm">
+            <i class="fa-solid fa-bell fa-shake text-amber-600"></i>
+            <span>Pending Room Requests (${pendingInvites.length})</span>
+          </div>
+          ${pendingInvites.map(inv => `
+            <div class="bg-white rounded-xl border border-amber-200 p-3.5 space-y-2.5 shadow-xs">
+              <div>
+                <div class="text-xs font-extrabold text-slate-900">${escapeHTML(inv.property_name)}</div>
+                <div class="text-[11px] text-slate-600">Room <strong>${escapeHTML(inv.room_number)}</strong> • Rent: <strong>${formatINR(inv.monthly_rent)}/mo</strong></div>
+                <div class="text-[10px] text-slate-400">Invited by: ${escapeHTML(inv.owner_name || 'Owner')}</div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="handleInviteAction('${inv.id}', 'accepted')" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"><i class="fa-solid fa-check mr-1"></i> Accept</button>
+                <button onclick="handleInviteAction('${inv.id}', 'rejected')" class="py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold"><i class="fa-solid fa-xmark mr-1"></i> Reject</button>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    // 5. Handle Accept / Reject button click
+    async function handleInviteAction(inviteId, action) {
+      const invite = pendingInvites.find(i => i.id === inviteId);
+      if (!invite || !window.NiwasSync) return;
+      try {
+        await window.NiwasSync.respondToInvite(invite, action, state.currentUser.mobile);
+        if (action === 'accepted') {
+          const unitId = `cloud_${invite.id}`;
+          if (!state.pg.units.find(u => u.id === unitId)) {
+            state.pg.units.push({
+              id: unitId, society: invite.property_name, building: '', floor: '-', roomNo: invite.room_number,
+              capacity: 1, rentPerBed: Number(invite.monthly_rent)
+            });
+          }
+          state.pg.occupants.push({
+            id: `occ_${invite.id}`, unitId, name: state.currentUser.name, mobile: state.currentUser.mobile,
+            rentDue: Number(invite.monthly_rent), elecUnits: 0, elecDue: 0, paidAmount: 0,
+            joinedAt: new Date().toLocaleDateString('en-IN')
+          });
+          saveState();
+          showToast('Invite accepted! Your room is now active.', 'success');
+        } else {
+          showToast('Invitation rejected.', 'info');
+        }
+        pendingInvites = pendingInvites.filter(i => i.id !== inviteId);
+        renderMemberPortal();
+      } catch (err) {
+        showToast('Could not update invite: ' + err.message, 'error');
+      }
+    }
+
+    // 6. Hook renderMemberPortal to always load cloud notifications
+    const _origRenderMemberPortal = renderMemberPortal;
+    renderMemberPortal = function () {
+      _origRenderMemberPortal();
+      renderCloudNotificationSection();
+      syncMemberCloudData();
+    };
+
+    window.addEventListener('load', () => {
+      if (state.currentUser && state.currentUser.role !== 'owner') {
+        syncMemberCloudData();
+      }
+    });
+  </script>
+</body>
+</html>
